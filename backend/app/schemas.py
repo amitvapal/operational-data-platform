@@ -36,3 +36,11 @@ class StatsOut(BaseModel):
     orders: int
     tickets: int
     last_ingestion_runs: list[IngestionRunOut]
+
+
+class Insight(BaseModel):
+    """Canonical shape returned by app.insights.generate.summarize*."""
+
+    headline: str
+    observations: list[str]
+    suggested_action: str

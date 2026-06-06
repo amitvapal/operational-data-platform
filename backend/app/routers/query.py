@@ -12,10 +12,12 @@ from typing import Any
 from fastapi import APIRouter
 from pydantic import BaseModel, Field
 
+from ..insights.generate import summarize
 from ..nlquery.generate import generate_sql
 from ..nlquery.guard import SqlGuardError, validate_sql
 from ..nlquery.intent import UnsafeIntentError, reject_unsafe_intent
 from ..nlquery.run import execute_readonly
+from ..schemas import Insight
 
 router = APIRouter(prefix="/query", tags=["query"])
 
@@ -30,6 +32,7 @@ class QueryResponse(BaseModel):
     columns: list[str] | None = None
     rows: list[list[Any]] | None = None
     error: str | None = None
+    insight: Insight | None = None
 
 
 @router.post("", response_model=QueryResponse)
@@ -84,4 +87,20 @@ def post_query(body: QueryRequest) -> QueryResponse:
             error=f"couldn't run that, try rephrasing ({type(e).__name__}: {e})",
         )
 
-    return QueryResponse(question=question, sql=sql, columns=columns, rows=rows)
+    # 4. Best-effort insight. Skipped on empty results; never fails the
+    #    request — if summarisation breaks, the rows still come back with
+    #    `insight: null` and the UI just hides the insight panel.
+    insight: Insight | None = None
+    if rows:
+        try:
+            insight = Insight(**summarize(question, columns, rows))
+        except Exception:
+            insight = None
+
+    return QueryResponse(
+        question=question,
+        sql=sql,
+        columns=columns,
+        rows=rows,
+        insight=insight,
+    )
