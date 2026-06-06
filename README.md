@@ -68,6 +68,33 @@ Canonical tables (see `backend/app/models.py`):
 Source → canonical field mappings live in `backend/app/ingest/mapping.py`.
 Add a new mapping there to onboard a new source.
 
+## Natural-language queries
+
+`POST /api/query` translates a plain-English question into a single read-only
+PostgreSQL `SELECT`, runs it inside a `SET TRANSACTION READ ONLY` transaction
+that is always rolled back, and returns columns + rows + the generated SQL.
+Requires `ANTHROPIC_API_KEY` in the environment.
+
+```bash
+curl -s -X POST http://localhost:8000/api/query \
+  -H 'content-type: application/json' \
+  -d '{"question": "Top 5 customers by total order value"}' | jq
+```
+
+### Example questions
+
+Each of these exercises the cross-source unification — `customers` was
+deduped on email by the ingest layer, so a single join surfaces behavior
+spanning the CRM CSV, the orders API, and the tickets API.
+
+- *"Top 5 customers by total order value."*
+- *"Which customers have spent over $1000 but have at least one open ticket?"*
+- *"How many open high-priority tickets are there per company?"*
+- *"For each source, how many customers, orders, and tickets did it contribute?"*
+
+The response shape is `{question, sql, columns, rows, error}`; `sql` is always
+populated (even on failure) so the UI can show the user exactly what was run.
+
 ## Production-style run (single container + db)
 
 ```bash
