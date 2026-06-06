@@ -38,8 +38,9 @@ MAPPINGS: dict[str, SourceMapping] = {
             "Company": "company",
         },
     ),
-    # Orders feed — the raw column is "customer_email" but it normalizes to
-    # the same canonical `email` resolution key as the CRM export.
+    # Orders feed — raw fields use "customer_email", "total", "state",
+    # "placed_on" but they normalize to the same canonical keys the CRM
+    # export feeds, so resolve_customer dedupes across sources.
     "orders_api": SourceMapping(
         name="orders_api",
         source_name="Orders API",
@@ -48,21 +49,24 @@ MAPPINGS: dict[str, SourceMapping] = {
             "order_id": "external_id",
             "customer_email": "email",
             "total": "amount",
-            "status": "status",
-            "created_at": "ordered_at",
+            "state": "status",
+            "placed_on": "ordered_at",
         },
     ),
+    # Support tickets feed — yet another field-name dialect; same canonical
+    # destination. Note "email" maps straight through but is still listed
+    # explicitly so the mapping is self-describing.
     "tickets_api": SourceMapping(
         name="tickets_api",
         source_name="Support Tickets",
         entity=CanonicalEntity.TICKET,
         field_map={
-            "ticket_id": "external_id",
-            "customer_email": "email",
-            "subject": "subject",
-            "status": "status",
-            "priority": "priority",
-            "opened_at": "opened_at",
+            "ticket_ref": "external_id",
+            "email": "email",
+            "title": "subject",
+            "ticket_status": "status",
+            "urgency": "priority",
+            "created": "opened_at",
         },
     ),
 }
