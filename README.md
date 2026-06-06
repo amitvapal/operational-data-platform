@@ -29,6 +29,45 @@ npm run dev   # http://localhost:5173, /api proxied to :8000
 
 Health check: `curl http://localhost:8000/api/health` → `{"status":"ok"}`.
 
+## Seed sample data
+
+The bundled CRM export (`backend/app/seed/customers.csv`, ~40 customers) is
+ingested as the **CRM Export** source via the `crm_export` mapping:
+
+```bash
+# from backend/, with the venv active and Postgres reachable
+python -m app.seed.seed
+```
+
+Or hit the endpoint directly:
+
+```bash
+curl -F mapping_name=crm_export \
+     -F file=@backend/app/seed/customers.csv \
+     http://localhost:8000/api/ingest/csv
+```
+
+Then inspect:
+
+```bash
+curl http://localhost:8000/api/sources
+curl http://localhost:8000/api/stats
+```
+
+## Data model
+
+Canonical tables (see `backend/app/models.py`):
+
+- `sources` — registry row per ingested source (`csv` | `rest`).
+- `customers` — deduped by case-insensitive `email`; the unification key.
+- `orders`, `tickets` — link to `customers` via the resolver in
+  `backend/app/ingest/resolve.py`.
+- `ingestion_runs` — one row per ingest, with read/written/matched/created
+  counts and status.
+
+Source → canonical field mappings live in `backend/app/ingest/mapping.py`.
+Add a new mapping there to onboard a new source.
+
 ## Production-style run (single container + db)
 
 ```bash

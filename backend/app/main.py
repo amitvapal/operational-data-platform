@@ -1,17 +1,33 @@
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import APIRouter, FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from .routers import health
+# Importing models registers tables on Base.metadata so create_all sees them.
+from . import models  # noqa: F401
+from .db import Base, engine
+from .routers import health, ingest, sources, stats
 
-app = FastAPI(title="Operational Data Platform")
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    # No Alembic yet — just create tables on startup. Fine for a skeleton;
+    # swap in migrations once the schema starts changing under live data.
+    Base.metadata.create_all(engine)
+    yield
+
+
+app = FastAPI(title="Operational Data Platform", lifespan=lifespan)
 
 # All JSON API routes live under /api/*. Mount routers here BEFORE the SPA
 # catch-all so /api/* always wins over the index.html fallback.
 api_router = APIRouter(prefix="/api")
 api_router.include_router(health.router)
+api_router.include_router(ingest.router)
+api_router.include_router(sources.router)
+api_router.include_router(stats.router)
 app.include_router(api_router)
 
 # Built React app lives in backend/app/static (populated by the Docker build
